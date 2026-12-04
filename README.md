@@ -1,14 +1,17 @@
 # Etchv Go SDK
 
-Server-side Go client for [Etchv](https://etchv.com): embed and detect invisible forensic watermarks in images, PDFs and videos.
+Server-side Go client for [Etchv](https://etchv.com): embed and detect invisible forensic watermarks in images, PDFs and documents.
 
 ## Install
 
 ```sh
-go get github.com/etchv-labs/go-sdk@v1.7.0
+go get github.com/etchv-labs/go-sdk/v2@v2.0.0
 ```
 
 Requires Go 1.25+. The package name is `etchv`; the client is safe for concurrent use.
+
+Version 2 no longer supports video: `EmbedVideo`, `DetectVideo`, `MediaVideos` and `UploadVideo` are gone. To
+upgrade from version 1, change the import path to `github.com/etchv-labs/go-sdk/v2`.
 
 ## Quickstart
 
@@ -21,7 +24,7 @@ import (
 	"log"
 	"os"
 
-	etchv "github.com/etchv-labs/go-sdk"
+	etchv "github.com/etchv-labs/go-sdk/v2"
 )
 
 func main() {
@@ -67,11 +70,11 @@ Detection uses `SubmitDetection`, `GetDetectionJob` and `GetDetectionResult`.
 
 ## Large files
 
-Image and PDF uploads are limited to 50 MB; DOCX, PPTX and video uploads to 20 MB.
+Image and PDF uploads are limited to 50 MB; DOCX and PPTX uploads to 20 MB.
 A PDF has 1 to 2,000 pages, and its watermarked copy must fit in 95 MB with 48 KB
 per page, so a 2,000-page PDF can be up to about 1 MB. Detection takes the files
-Etchv delivered: up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX,
-PPTX and video.
+Etchv delivered: up to 192 MB for images, 95 MB for PDFs and 100 MB for DOCX
+and PPTX.
 
 Files over 40 MB are uploaded once to a signed URL and then referenced by ID,
 so the request never carries the file. This is automatic in every embed,
@@ -152,8 +155,8 @@ result, err := client.EmbedDocument(ctx, pdf, data,
 ## GPU processing
 
 ```go
-result, err := client.EmbedVideo(ctx, video, data,
-	etchv.Options{Filename: "clip.mp4", Accelerator: etchv.AcceleratorGPU})
+result, err := client.EmbedDocument(ctx, pdf, data,
+	etchv.Options{Filename: "report.pdf", Accelerator: etchv.AcceleratorGPU})
 fmt.Println(result.Accelerator) // "gpu", or "cpu" after an automatic fallback
 ```
 
@@ -163,10 +166,10 @@ no GPU is ready the request runs on CPU at normal credits. `EmbedResult.Accelera
 `DetectionResult.Accelerator` report the hardware that actually ran; `Job` has `AcceleratorRequested` and
 `Accelerator`.
 
-Embedding, video detection, submissions, link creation and result downloads retry HTTP 429 and 502–504 within the client
+Embedding, submissions, link creation and result downloads retry HTTP 429 and 502–504 within the client
 timeout, honoring `Retry-After`; other calls return the `*etchv.Error`.
 
-These methods also retry a dropped connection within the client timeout: the embed methods, `DetectVideo`,
+These methods also retry a dropped connection within the client timeout: the embed methods,
 `SubmitEmbed`, `SubmitDetection`, `GetEmbedResult`, `GetDetectionResult`, `SubmitBatch`, `SubmitBatchZip`, `GetBatch`,
 `WaitForBatch`, `CancelBatch`, `CreateLink`, `DetectImage`, `DetectDocument`, `DownloadAsset`,
 `DownloadStorageDelivery`, `DownloadBatchArchive` and `DownloadBatchArchiveTo`. Other methods return the network error.

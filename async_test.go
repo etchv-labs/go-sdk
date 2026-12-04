@@ -38,7 +38,7 @@ func TestAsyncReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, media := range []Media{MediaImages, MediaDocuments, MediaVideos} {
+	for _, media := range []Media{MediaImages, MediaDocuments} {
 		opts := Options{IdempotencyKey: "stable_test_key", WebhookID: webhook, StorageDestinationID: "dst_" + strings.Repeat("c", 32), StorageKey: "a b/#file.pdf"}
 		job, err := client.SubmitEmbed(context.Background(), media, []byte("file"), map[string]any{"asset": "test"}, opts)
 		if err != nil || job.Status != "queued" || job.Done() || *job.WebhookID != webhook || job.AssetID != nil {
@@ -51,7 +51,7 @@ func TestAsyncReceipts(t *testing.T) {
 			t.Fatalf("receipt: %v %v", job, err)
 		}
 	}
-	if calls != 6 {
+	if calls != 4 {
 		t.Fatalf("unexpected polling: %d requests", calls)
 	}
 	ctx := context.Background()
@@ -67,7 +67,7 @@ func TestAsyncReceipts(t *testing.T) {
 	if _, err := client.SubmitDetection(ctx, MediaImages, []byte("x"), Options{IdempotencyKey: "bad\r\nkey"}); err == nil {
 		t.Fatal("unsafe idempotency key accepted")
 	}
-	if calls != 6 {
+	if calls != 4 {
 		t.Fatal("invalid input reached the API")
 	}
 }

@@ -15,7 +15,7 @@ type Asset struct {
 	Name string `json:"name"`
 	// Kind is "source" or "watermarked".
 	Kind string `json:"kind"`
-	// MediaType is "image", "document" or "video".
+	// MediaType is "image" or "document".
 	MediaType     string  `json:"media_type"`
 	Format        string  `json:"format"`
 	ContentType   string  `json:"content_type"`
@@ -59,7 +59,7 @@ type AssetListOptions struct {
 	Cursor string
 	// Kind is "source" or "watermarked".
 	Kind string
-	// MediaType is "image", "document" or "video".
+	// MediaType is "image" or "document".
 	MediaType string
 	// WatermarkID is an exact 64-character hexadecimal watermark ID.
 	WatermarkID string

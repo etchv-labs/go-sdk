@@ -42,11 +42,6 @@ func TestAccelerator(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Etchv-Accelerator", "gpu")
 			_, _ = w.Write([]byte(`{"watermarked":false,"confidence":0.1,"watermark_id":null,"accelerator":"cpu"}`))
-		case "POST /watermarks/videos/detect":
-			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("Retry-After", "0.01")
-			w.WriteHeader(202)
-			_, _ = w.Write([]byte(`{"request_id":"` + job + `","status":"queued"}`))
 		case "GET /watermarks/detection-jobs/" + job + "/result":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"watermarked":false,"confidence":0.1,"watermark_id":null,"accelerator_requested":"gpu","accelerator":"gpu"}`))
@@ -79,7 +74,7 @@ func TestAccelerator(t *testing.T) {
 	if err != nil || detected.Accelerator != AcceleratorGPU {
 		t.Fatal("header must take precedence", detected, err)
 	}
-	detected, err = c.DetectVideo(ctx, []byte("video"), Options{Accelerator: AcceleratorGPU})
+	detected, err = c.GetDetectionResult(ctx, job)
 	if err != nil || detected.Accelerator != AcceleratorGPU {
 		t.Fatal("job JSON accelerator", detected, err)
 	}
@@ -103,7 +98,7 @@ func TestAccelerator(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []string{"accelerator=gpu", "", "accelerator=gpu", "accelerator=gpu",
+	want := []string{"accelerator=gpu", "", "accelerator=gpu",
 		"accelerator=gpu&storage_destination_id=dst_" + strings.Repeat("c", 32) + "&storage_key=out%2Ffile.pdf&webhook_id=wh_" + strings.Repeat("a", 32),
 		"accelerator=cpu"}
 	if strings.Join(queries, "|") != strings.Join(want, "|") {
@@ -235,7 +230,7 @@ func TestActiveContent(t *testing.T) {
 			return err
 		},
 		func() error {
-			_, err := c.SubmitEmbed(ctx, MediaVideos, []byte("video"), data, Options{ActiveContent: ActiveContentRemoveAutoRun})
+			_, err := c.SubmitEmbed(ctx, MediaImages, []byte("image"), data, Options{ActiveContent: ActiveContentRemoveAutoRun})
 			return err
 		},
 		func() error {

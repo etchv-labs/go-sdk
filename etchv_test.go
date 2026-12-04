@@ -27,8 +27,6 @@ func TestContract(t *testing.T) {
 			result, err = c.EmbedImage(ctx, b, data, opts)
 		case "documents":
 			result, err = c.EmbedDocument(ctx, b, data, opts)
-		case "videos":
-			result, err = c.EmbedVideo(ctx, b, data, opts)
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -41,8 +39,6 @@ func TestContract(t *testing.T) {
 			detected, err = c.DetectImage(ctx, b, opts)
 		case "documents":
 			detected, err = c.DetectDocument(ctx, b, opts)
-		case "videos":
-			detected, err = c.DetectVideo(ctx, b, opts)
 		}
 		if err != nil || len(detected.Units) != 2 || !detected.Watermarked {
 			t.Fatalf("detection: %v", err)
@@ -55,9 +51,6 @@ func TestContract(t *testing.T) {
 		ext := "png"
 		if scenario == "embed-job" {
 			ext = "pdf"
-		}
-		if scenario == "detect-job" {
-			ext = "mp4"
 		}
 		var b []byte
 		for _, f := range formats {
@@ -75,7 +68,7 @@ func TestContract(t *testing.T) {
 		case "embed-job":
 			_, err = c.EmbedDocument(ctx, b, data, opts)
 		case "detect-job":
-			_, err = c.DetectVideo(ctx, b, opts)
+			_, err = c.GetDetectionResult(ctx, "req_"+strings.Repeat("b", 64))
 		case "bad-detection", "bad-units":
 			_, err = c.DetectImage(ctx, b, opts)
 		default:

@@ -88,7 +88,7 @@ func testServer(t *testing.T) (string, []fixture) {
 					return
 				}
 			}
-			if !detection || f.Media == "videos" {
+			if !detection {
 				key := r.Header.Get("Idempotency-Key")
 				k := scenario + ext + route
 				if key == "" || (keys[k] != "" && keys[k] != key) {
@@ -130,7 +130,7 @@ func testServer(t *testing.T) (string, []fixture) {
 			reply(202, map[string]string{"request_id": "../../forbidden"})
 			return
 		}
-		if (scenario == "embed-job" || scenario == "detect-job" || scenario == "deadline") && (r.Method == "POST" || scenario == "deadline") {
+		if (scenario == "embed-job" || scenario == "detect-job" || scenario == "deadline") && (r.Method == "POST" || scenario == "deadline" || scenario == "detect-job" && counts[countKey] == 1) {
 			w.Header().Set("Retry-After", "0.01")
 			w.Header().Set("Location", "https://untrusted.example/steal")
 			reply(202, map[string]string{"request_id": job, "result_url": "https://untrusted.example/steal"})
@@ -170,7 +170,7 @@ func testServer(t *testing.T) (string, []fixture) {
 				t.Error("missing format coverage", f.Extension)
 			}
 		}
-		if counts["retry/png/POST"] != 2 || counts["failed/png/POST"] != 1 || counts["embed-job/pdf/GET"] < 1 || counts["detect-job/mp4/GET"] < 1 {
+		if counts["retry/png/POST"] != 2 || counts["failed/png/POST"] != 1 || counts["embed-job/pdf/GET"] < 1 || counts["detect-job/png/GET"] < 2 {
 			t.Error("retry/poll coverage missing")
 		}
 	})

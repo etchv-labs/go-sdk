@@ -139,9 +139,6 @@ func TestKeepResultIsAQueryParameter(t *testing.T) {
 	if _, err := c.EmbedImage(context.Background(), []byte("image"), map[string]any{"a": 1}, Options{KeepResult: &keep}); err == nil {
 		t.Fatal("KeepResult accepted for embedding")
 	}
-	if _, err := c.DetectVideo(context.Background(), []byte("video"), Options{KeepResult: &keep}); err == nil {
-		t.Fatal("KeepResult accepted for video detection")
-	}
 }
 
 func TestAConsumedUploadIsUploadedAgainWithTheSameKey(t *testing.T) {

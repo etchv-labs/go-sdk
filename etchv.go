@@ -1,5 +1,5 @@
 // Package etchv is the official Go client for the Etchv API: invisible,
-// verifiable watermarking and detection for images, PDFs and videos, plus the
+// verifiable watermarking and detection for images, PDFs and documents, plus the
 // asset library, webhook endpoints and customer storage destinations.
 //
 // The client authenticates with an API key sent in the X-API-Key header. Keep
@@ -58,17 +58,17 @@ import (
 )
 
 // Version is the SDK release version. It is sent in the User-Agent header.
-const Version = "1.7.0"
+const Version = "2.0.0"
 
 // MaxFileSize is the largest file the API watermarks (50 MB). Images and PDFs
-// may use all of it; the API rejects DOCX, PPTX and videos over 20 MB with
+// may use all of it; the API rejects DOCX and PPTX files over 20 MB with
 // status 413. A PDF has 1 to 2,000 pages, and its watermarked copy must fit in
 // 95 MB with 48 KB per page, so a 2,000-page PDF can be up to about 1 MB.
 const MaxFileSize = 50 * 1024 * 1024
 
 // MaxDetectFileSize is the largest file the API checks for a watermark
 // (192 MB): detection takes the files Etchv delivered, up to 192 MB for images,
-// 95 MB for PDFs and 100 MB for DOCX, PPTX and video.
+// 95 MB for PDFs and 100 MB for DOCX and PPTX.
 const MaxDetectFileSize = 192 * 1024 * 1024
 
 // DefaultLargeFileThreshold is the file size above which requests send the file
@@ -106,10 +106,9 @@ type Media string
 const (
 	MediaImages    Media = "images"
 	MediaDocuments Media = "documents"
-	MediaVideos    Media = "videos"
 )
 
-func (m Media) valid() bool { return m == MediaImages || m == MediaDocuments || m == MediaVideos }
+func (m Media) valid() bool { return m == MediaImages || m == MediaDocuments }
 
 // Accelerator selects the hardware that processes a watermarking or detection
 // request. The zero value leaves the choice to the API (CPU).
@@ -448,11 +447,6 @@ func (c *Client) EmbedDocument(ctx context.Context, file []byte, data map[string
 	return c.embed(ctx, MediaDocuments, file, data, opts)
 }
 
-// EmbedVideo watermarks an MP4, MOV, WebM, Matroska, MPEG or AVI video and waits for the verified result.
-func (c *Client) EmbedVideo(ctx context.Context, file []byte, data map[string]any, opts Options) (*EmbedResult, error) {
-	return c.embed(ctx, MediaVideos, file, data, opts)
-}
-
 // DetectImage detects a watermark in an image. A dropped connection is sent
 // again with the same idempotency key (generated when empty) until the client
 // timeout, and so is a retry the API reports as still running (HTTP 409 with
@@ -469,12 +463,6 @@ func (c *Client) DetectImage(ctx context.Context, file []byte, opts Options) (*D
 // is retried like [Client.DetectImage].
 func (c *Client) DetectDocument(ctx context.Context, file []byte, opts Options) (*DetectionResult, error) {
 	return c.detect(ctx, MediaDocuments, file, opts)
-}
-
-// DetectVideo detects watermarks in a video, frame by frame. It uses a durable
-// job and waits for the result.
-func (c *Client) DetectVideo(ctx context.Context, file []byte, opts Options) (*DetectionResult, error) {
-	return c.detect(ctx, MediaVideos, file, opts)
 }
 
 // SubmitEmbed durably submits a background watermarking job and returns its
@@ -555,7 +543,7 @@ func (c *Client) embed(ctx context.Context, media Media, file []byte, data map[s
 }
 
 func (c *Client) detect(ctx context.Context, media Media, file []byte, opts Options) (*DetectionResult, error) {
-	if media != MediaVideos && len(file) > syncDetectMaxSize && len(file) <= MaxDetectFileSize && opts.WebhookID == "" {
+	if len(file) > syncDetectMaxSize && len(file) <= MaxDetectFileSize && opts.WebhookID == "" {
 		// Synchronous image and PDF detection stops at 95 MB; larger delivered files run as a job,
 		// which keeps its result like any job.
 		opts.KeepResult = nil
@@ -651,11 +639,11 @@ func (c *Client) upload(ctx context.Context, media Media, file, data []byte, opt
 		}
 		q.Set("active_content", string(opts.ActiveContent))
 	}
-	// Embedding, video detection and all async submissions are durable jobs:
+	// Embedding and all async submissions are durable jobs:
 	// they are safe to retry with a stable idempotency key. Image and document
 	// detection answered in the request is replayed for the same key, so it is
 	// resent after a dropped connection.
-	durable := async || data != nil || media == MediaVideos
+	durable := async || data != nil
 	if opts.KeepResult != nil {
 		if durable {
 			return nil, errors.New("etchv: KeepResult applies to DetectImage and DetectDocument only")
@@ -663,7 +651,7 @@ func (c *Client) upload(ctx context.Context, media Media, file, data []byte, opt
 		q.Set("keep_result", strconv.FormatBool(*opts.KeepResult))
 	}
 	if opts.Filename == "" {
-		opts.Filename = map[Media]string{MediaImages: "image.png", MediaDocuments: "document.pdf", MediaVideos: "video.mp4"}[media]
+		opts.Filename = map[Media]string{MediaImages: "image.png", MediaDocuments: "document.pdf"}[media]
 	}
 	if opts.IdempotencyKey == "" {
 		var key [16]byte
@@ -687,7 +675,7 @@ func (c *Client) upload(ctx context.Context, media Media, file, data []byte, opt
 		w := multipart.NewWriter(&body)
 		if uploaded {
 			// Too large for one request body: upload once; every retry sends the same upload_id.
-			kind := map[Media]UploadKind{MediaImages: UploadImage, MediaDocuments: UploadDocument, MediaVideos: UploadVideo}[media]
+			kind := map[Media]UploadKind{MediaImages: UploadImage, MediaDocuments: UploadDocument}[media]
 			if data == nil {
 				kind = UploadDetect
 			}
@@ -722,9 +710,6 @@ func (c *Client) upload(ctx context.Context, media Media, file, data []byte, opt
 			retry: durable, resend: !durable, upload: uploaded, deadline: deadline}
 		if durable && !async {
 			r.poll = "jobs"
-			if data == nil {
-				r.poll = "detection-jobs"
-			}
 		}
 		return c.do(ctx, r)
 	}
@@ -750,7 +735,6 @@ type UploadKind string
 const (
 	UploadImage    UploadKind = "image"
 	UploadDocument UploadKind = "document"
-	UploadVideo    UploadKind = "video"
 	UploadDetect   UploadKind = "detect"
 )
 
@@ -769,8 +753,8 @@ type UploadSession struct {
 // embed, detect and submit methods do this automatically above the client's
 // large file threshold; retries reuse the same upload.
 func (c *Client) UploadFile(ctx context.Context, kind UploadKind, file []byte, filename string) (*UploadSession, error) {
-	if kind != UploadImage && kind != UploadDocument && kind != UploadVideo && kind != UploadDetect {
-		return nil, errors.New(`etchv: kind must be "image", "document", "video" or "detect"`)
+	if kind != UploadImage && kind != UploadDocument && kind != UploadDetect {
+		return nil, errors.New(`etchv: kind must be "image", "document" or "detect"`)
 	}
 	if len(file) == 0 {
 		return nil, errors.New("etchv: file must contain at least 1 byte")
@@ -1300,32 +1284,6 @@ func extension(b []byte, contentType string) string {
 	case "application/pdf":
 		if strings.HasPrefix(s, "%PDF-") {
 			return "pdf"
-		}
-	case "video/mp4", "video/quicktime":
-		if len(b) >= 8 && s[4:8] == "ftyp" {
-			if contentType == "video/mp4" {
-				return "mp4"
-			}
-			return "mov"
-		}
-	case "video/webm", "video/x-matroska":
-		if strings.HasPrefix(s, "\x1a\x45\xdf\xa3") {
-			if contentType == "video/webm" {
-				return "webm"
-			}
-			return "mkv"
-		}
-	case "video/mpeg":
-		if strings.HasPrefix(s, "\x00\x00\x01\xba") {
-			return "mpg"
-		}
-	case "video/mp2t":
-		if len(b) > 376 && b[0] == 0x47 && b[188] == 0x47 && b[376] == 0x47 {
-			return "ts"
-		}
-	case "video/x-msvideo":
-		if len(b) >= 12 && s[:4] == "RIFF" && s[8:12] == "AVI " {
-			return "avi"
 		}
 	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
 		if strings.HasPrefix(s, "PK\x03\x04") {
